@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-Guidance for Claude Code and other AI coding agents working in this repository.
+Guidance for AI coding agents (Claude Code, Codex, Cursor, GitHub Copilot and others) working in this repository.
 
 This repo is the public distribution of the Tenjin Unity SDK, a C# wrapper over the closed-source Tenjin iOS (`Plugins/iOS/TenjinSDK.xcframework.zip`) and Android (Maven `com.tenjin:android-sdk`) SDKs. The repo root is the UPM package `com.tenjin.sdk` (`package.json`), installed by game developers from the git URL `https://github.com/tenjin/tenjin-unity-sdk.git#<tag>`; the same release also ships `Legacy~/TenjinUnityPackage.unitypackage` for manual `.unitypackage` installs. The package is published from Tenjin's release process: "Update SDK to x.y.z" PRs overwrite the package contents, so code changes made here directly may be overwritten by the next sync. The header comment in `.github/pull_request_template.md` says only workflow or docs changes belong in this repo.
 
@@ -10,10 +10,10 @@ There is no build, lint or test tooling in the repo; C# only compiles inside a U
 
 - Every file and folder Unity sees has a `.meta`:
   `for f in $(git ls-files | grep -v '\.meta$' | grep -v '^\.' | grep -v '~/'); do [ -f "$f.meta" ] || echo "missing: $f"; done`
-- No duplicate GUIDs: `grep -rh '^guid:' --include='*.meta' . | sort | uniq -d` (must print nothing).
+- No duplicate GUIDs: `grep -rh '^guid:' --include='*.meta' . | sort | uniq -d` (must print nothing). Both checks only see tracked files, so `git add` new files first. Folders: `git ls-files | grep -v '^\.' | grep -v '~/' | xargs -n1 dirname | sort -u | grep -v '^\.$' | while read d; do [ -f "$d.meta" ] || echo "missing: $d/"; done`.
 - New GUID: `uuidgen | tr -d - | tr A-Z a-z`, then `git grep <guid>` to confirm it is unused.
 - Version the release workflow will tag: `grep -m1 -E '^(## \[[0-9]+\.[0-9]+\.[0-9]+\]|v[0-9]+\.[0-9]+\.[0-9]+$)' RELEASE_NOTES.md`
-- Compile check: add the package to a Unity project (Package Manager > Add package from disk > `package.json`, or from git URL) and build an iOS and an Android player; see Testing.
+- Compile check: add the package to a Unity project (Package Manager > Add package from disk > `package.json`, or from git URL) and build an iOS and an Android player; see Testing. A from-disk package is mutable: Unity writes a `.meta` for any file lacking one, which hides the git-URL drop and leaves new files to commit by accident, so run the `.meta` checks first and `git status` after.
 
 ## Where things live
 
@@ -70,12 +70,13 @@ New mediation adapter: `Adapters/Tenjin<Name>Integration.cs` with its body under
 - **Native halves don't compile in the Editor.** `UNITY_EDITOR` is always defined there, so errors in the `#if` halves of `IosTenjin.cs`/`AndroidTenjin.cs` only show up in a player build for that platform; a missing `.mm` symbol only fails at Xcode link time.
 - **`TenjinUnityInterface.h` is incomplete.** Some `.mm` functions aren't declared and some declarations don't match (`iosTenjinGetSetCustomerUserId`, `iosTenjinSubscribeAbMobImpressionFromJSON`). The `.mm` definitions are what the DllImports link against.
 - **Android calls are stringly typed.** A wrong Java method name or argument type fails at runtime with an `AndroidJavaException`, not at compile time.
+- **Root docs ship inside the package.** The repo root is the UPM package, so `AGENTS.md`, `CLAUDE.md` and `README.md` all have a `.meta` and land in customers' `Packages/com.tenjin.sdk/` as inert text assets. Keep agent docs about contributing here and free of anything customers shouldn't see.
 - **Missing `.meta` files are silently dropped.** In an immutable (git URL) package Unity ignores files without a `.meta`; that is why root text files like `README.md` have one. Never copy a `.meta` from another file: duplicate GUIDs break asset references.
 - **The `Tenjin` GameObject name is load-bearing** for the ATT `UnitySendMessage` reply.
 - **Define detection is global.** `TenjinEditorPrefs` rewrites the project's scripting define symbols; a loose type match turns on adapter code paths for the wrong SDK version (LevelPlay 8.x vs 9.x broke compilation, see the comment in `UpdateIronSource`).
 - **Unity 6 deprecations.** Use `NamedBuildTarget` behind `#if UNITY_2021_2_OR_NEWER`, as `GetDefines`/`SetDefines` do; consumers build with warnings as errors.
 - **`Dependencies.xml` is read-only for UPM users.** README tells customers to add their own EDM4U XML rather than edit it; don't suggest otherwise.
-- **README's UPM example tag is hand-maintained.** Syncs don't update it.
+- **README's UPM example tag is hand-maintained.** Syncs don't update it; bump it in a `docs:` PR after each release.
 
 ## Testing and verification
 
@@ -89,11 +90,12 @@ New mediation adapter: `Adapters/Tenjin<Name>Integration.cs` with its body under
 
 - Version lives in `package.json` `version`, `Runtime/BaseTenjin.cs` `SdkVersion`, and the top `## [x.y.z]` header of `RELEASE_NOTES.md` (release-please format). All three come with the "Update SDK to x.y.z" sync PR, along with the native version bumps and the rebuilt `Legacy~/TenjinUnityPackage.unitypackage`. Don't bump them by hand.
 - `.github/workflows/release.yml` runs on pushes to `master` that touch non-`.md` files (and on manual dispatch). It reads the first version in `RELEASE_NOTES.md` (also accepts the legacy `vX.Y.Z` / `----` format), skips if that tag exists, otherwise creates a GitHub Release tagged with the bare version (`1.24.0`, no `v`; old tags used `v`), with that entry's bullets as notes (`[TENJIN-n]` refs stripped) and the `.unitypackage` attached.
+- If you ever edit `RELEASE_NOTES.md`, keep the top header as `## [x.y.z]`: `## x.y.z` isn't detected and the release is silently skipped.
 - So docs- or CI-only merges never release, and anything that leaves the top version unchanged is a no-op. UPM users pin to these tags via `#<tag>`.
 
 ## Commits and pull requests
 
 - Conventional Commits with an imperative, lower-case summary: `fix: guard iOS bridge against NULL C strings`, `docs: ...`, `ci: ...`, `chore: ...`. PRs are squash-merged with the PR number appended. Sync PRs keep the plain `Update SDK to x.y.z` title.
-- Maintainers append a ticket reference in brackets (`[TENJIN-30645]`); it's optional for external contributors.
+- Maintainers may append a ticket reference in brackets; external contributors can omit it.
 - Fill in `.github/pull_request_template.md` (proposed changes, testing steps).
 - A code change merged here is overwritten by the next sync unless it also reaches Tenjin's release process; say so in the PR description so maintainers carry it over.
