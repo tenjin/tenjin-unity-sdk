@@ -16,7 +16,7 @@ public abstract class BaseTenjin : MonoBehaviour
     protected bool optOut;
     protected int appSubversion;
 
-    public string SdkVersion { get; } = "1.24.0";
+    public string SdkVersion { get; } = "1.24.1";
 
     public string ApiKey
     {
