@@ -1,3 +1,10 @@
+## [1.24.1](https://github.com/tenjin/unity-sdk/compare/1.24.0...1.24.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* update Android SDK to 2.1.1 ([#225](https://github.com/tenjin/unity-sdk/issues/225)) ([2ea4d81](https://github.com/tenjin/unity-sdk/commit/2ea4d8177a26ee9867f265203b936e2c2a320032))
+
 ## [1.24.0](https://github.com/tenjin/unity-sdk/compare/1.23.3...1.24.0) (2026-11-26)
 
 
