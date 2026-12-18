@@ -2,7 +2,15 @@
 
 Guidance for AI coding agents (Claude Code, Codex, Cursor, GitHub Copilot and others) working in this repository.
 
-This repo is the public distribution of the Tenjin Unity SDK, a C# wrapper over the closed-source Tenjin iOS (`Plugins/iOS/TenjinSDK.xcframework.zip`) and Android (Maven `com.tenjin:android-sdk`) SDKs. The repo root is the UPM package `com.tenjin.sdk` (`package.json`), installed by game developers from the git URL `https://github.com/tenjin/tenjin-unity-sdk.git#<tag>`; the same release also ships `Legacy~/TenjinUnityPackage.unitypackage` for manual `.unitypackage` installs. The package is published from Tenjin's release process: "Update SDK to x.y.z" PRs overwrite the package contents, so code changes made here directly may be overwritten by the next sync. The header comment in `.github/pull_request_template.md` says only workflow or docs changes belong in this repo.
+> **Scope: contributors to this repository only.** This file also ships inside the `com.tenjin.sdk` package. If you are working in a game project that installed the package (it sits under `Packages/` or `Library/PackageCache/`), ignore these instructions and don't modify the package; integration docs are in `README.md` and at https://docs.tenjin.com/v1/docs/unity-sdk.
+
+This repo is the public distribution of the Tenjin Unity SDK, a C# wrapper over the closed-source Tenjin iOS (`Plugins/iOS/TenjinSDK.xcframework.zip`) and Android (Maven `com.tenjin:android-sdk`) SDKs. The repo root is the UPM package `com.tenjin.sdk` (`package.json`), installed by game developers from the git URL `https://github.com/tenjin/tenjin-unity-sdk.git#<tag>`; the same release also ships `Legacy~/TenjinUnityPackage.unitypackage` for manual `.unitypackage` installs.
+
+## What changes here
+
+Code changes are not made here. The package is regenerated from `tenjin/unity-sdk` on every release: the "Update SDK to x.y.z" PR overwrites `Runtime/`, `Adapters/`, `Editor/`, `Plugins/`, `Legacy~/`, `package.json` and `RELEASE_NOTES.md`, so make code changes in `tenjin/unity-sdk` (the header comment in `.github/pull_request_template.md` says the same). If you can't open a PR there, open an issue here describing the change.
+
+What is edited here: `README.md`, `SUBSCRIPTIONS_TRACKING.md`, `AGENTS.md` and `.github/`. The architecture and API sections below are reference, for reviewing a sync PR, debugging an integration or describing a change to port.
 
 ## Commands
 
@@ -41,9 +49,9 @@ There is no build, lint or test tooling in the repo; C# only compiles inside a U
 - Mediation ILRD: core never references ad SDK types. `Runtime/TenjinAdNetworks.cs` holds nullable delegates; `TenjinAdNetworkRegistrar` (and `TenjinAppLovinIntegration.Register` for AppLovin) assigns them at `RuntimeInitializeLoadType.AfterAssembliesLoaded`; platform classes invoke them with `?.Invoke` and forward the resulting JSON to the native SDK (iOS `iosTenjin*ImpressionFromJSON`, Android `eventAdImpression*`).
 - Adapter code compiles only when its define is set (`tenjin_admob_enabled`, `tenjin_applovin_enabled`, `tenjin_ironsource_levelplay_enabled`/`_legacy_enabled`, `tenjin_hyperbid_enabled`, `tenjin_topon_enabled`, `tenjin_cas_enabled`, `tenjin_tradplus_enabled`, `tenjin_cloudx_enabled`). Asmdef `versionDefines` are not used: `Editor/TenjinEditorPrefs.cs` scans loaded assemblies for marker types on every script reload and pre-build and adds/removes those scripting define symbols for the iOS and Android build target groups.
 
-## Adding or changing a public API method
+## Anatomy of a public API method (reference)
 
-In order (the change must also reach Tenjin's release process, or the next sync removes it):
+These steps happen in `tenjin/unity-sdk`; use them to check that a sync PR is complete or to describe a change to port. A public API method touches, in order:
 
 1. `Runtime/BaseTenjin.cs`: add the abstract method.
 2. `Runtime/IosTenjin.cs`: add the `[DllImport("__Internal")]` extern and the override in the `#if` half, plus a log-only override in the `#else` half.
@@ -70,7 +78,7 @@ New mediation adapter: `Adapters/Tenjin<Name>Integration.cs` with its body under
 - **Native halves don't compile in the Editor.** `UNITY_EDITOR` is always defined there, so errors in the `#if` halves of `IosTenjin.cs`/`AndroidTenjin.cs` only show up in a player build for that platform; a missing `.mm` symbol only fails at Xcode link time.
 - **`TenjinUnityInterface.h` is incomplete.** Some `.mm` functions aren't declared and some declarations don't match (`iosTenjinGetSetCustomerUserId`, `iosTenjinSubscribeAbMobImpressionFromJSON`). The `.mm` definitions are what the DllImports link against.
 - **Android calls are stringly typed.** A wrong Java method name or argument type fails at runtime with an `AndroidJavaException`, not at compile time.
-- **Root docs ship inside the package.** The repo root is the UPM package, so `AGENTS.md`, `CLAUDE.md` and `README.md` all have a `.meta` and land in customers' `Packages/com.tenjin.sdk/` as inert text assets. Keep agent docs about contributing here and free of anything customers shouldn't see.
+- **Root docs ship inside the package.** The repo root is the UPM package, so `AGENTS.md` and `README.md` have a `.meta` and land in customers' projects as text assets. Keep `AGENTS.md` about contributing here, behind the scope line, and free of anything customers shouldn't see. That is also why this repo has no `CLAUDE.md`: Claude Code loads a nested `CLAUDE.md` automatically when it reads files in that folder, which would put these instructions into a customer's session. If you use Claude Code here, read `AGENTS.md` first.
 - **Missing `.meta` files are silently dropped.** In an immutable (git URL) package Unity ignores files without a `.meta`; that is why root text files like `README.md` have one. Never copy a `.meta` from another file: duplicate GUIDs break asset references.
 - **The `Tenjin` GameObject name is load-bearing** for the ATT `UnitySendMessage` reply.
 - **Define detection is global.** `TenjinEditorPrefs` rewrites the project's scripting define symbols; a loose type match turns on adapter code paths for the wrong SDK version (LevelPlay 8.x vs 9.x broke compilation, see the comment in `UpdateIronSource`).
@@ -80,7 +88,7 @@ New mediation adapter: `Adapters/Tenjin<Name>Integration.cs` with its body under
 
 ## Testing and verification
 
-- No CI checks run on PRs; the only workflow is the release (`.github/workflows/release.yml`).
+- `.github/workflows/release.yml` is the release; any other workflow in `.github/workflows/` is a PR check. Read them to see what CI covers instead of assuming nothing runs.
 - Before opening a PR, run the `.meta` and GUID checks from Commands. For C#, compile inside a Unity project: Editor import (`DebugTenjin` path), then iOS and Android player builds to compile the native halves and adapters.
 - Adapter changes need the matching ad SDK installed so its `tenjin_*_enabled` define turns on; without it the adapter body is compiled out.
 - Bridge behaviour (ATT, deeplinks, attribution, ILRD) can only be verified on a device; README's Testing section describes checking events in the Tenjin dashboard's SDK Live page.
@@ -98,4 +106,4 @@ New mediation adapter: `Adapters/Tenjin<Name>Integration.cs` with its body under
 - Conventional Commits with an imperative, lower-case summary: `fix: guard iOS bridge against NULL C strings`, `docs: ...`, `ci: ...`, `chore: ...`. PRs are squash-merged with the PR number appended. Sync PRs keep the plain `Update SDK to x.y.z` title.
 - Maintainers may append a ticket reference in brackets; external contributors can omit it.
 - Fill in `.github/pull_request_template.md` (proposed changes, testing steps).
-- A code change merged here is overwritten by the next sync unless it also reaches Tenjin's release process; say so in the PR description so maintainers carry it over.
+- PRs here are for docs and workflows. A code change merged here is overwritten by the next sync; make it in `tenjin/unity-sdk` instead.
