@@ -8,7 +8,7 @@ This repo is the public distribution of the Tenjin Unity SDK, a C# wrapper over 
 
 ## What changes here
 
-Code changes are not made here. The package is regenerated from `tenjin/unity-sdk` on every release: the "Update SDK to x.y.z" PR overwrites `Runtime/`, `Adapters/`, `Editor/`, `Plugins/`, `Legacy~/`, `package.json` and `RELEASE_NOTES.md`, so make code changes in `tenjin/unity-sdk` (the header comment in `.github/pull_request_template.md` says the same). If you can't open a PR there, open an issue here describing the change.
+Code changes are not made here. The package is regenerated from `tenjin/unity-sdk` on every release: the "Update SDK to x.y.z" PR overwrites `Runtime/`, `Adapters/`, `Editor/`, `Plugins/`, `Legacy~/`, `package.json` and `RELEASE_NOTES.md`, so make code changes in `tenjin/unity-sdk` (the header comment in `.github/pull_request_template.md` says the same). If you can't open a PR there, email support@tenjin.com describing the change; GitHub issues are turned off here.
 
 What is edited here: `README.md`, `SUBSCRIPTIONS_TRACKING.md`, `AGENTS.md` and `.github/`. The architecture and API sections below are reference, for reviewing a sync PR, debugging an integration or describing a change to port.
 
